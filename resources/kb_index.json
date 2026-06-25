@@ -1,0 +1,11 @@
+{
+  "name": "workshop_databricks.<seu_usuario>.kb_index",
+  "endpoint_name": "sac_ai_<seu_usuario>",
+  "primary_key": "article_id",
+  "index_type": "DELTA_SYNC",
+  "delta_sync_index_spec": {
+    "source_table": "workshop_databricks.<seu_usuario>.kb_articles",
+    "pipeline_type": "TRIGGERED",
+    "embedding_source_columns": [{"name": "content", "embedding_model_endpoint_name": "databricks-gte-large-en"}]
+  }
+}

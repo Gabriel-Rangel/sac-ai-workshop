@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Central de Atendimento Inteligente</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .card { @apply bg-white rounded-xl shadow-sm border border-slate-200; }
+</style>
+</head>
+<body class="bg-slate-100 text-slate-800">
+<div class="max-w-7xl mx-auto p-4 md:p-6">
+
+  <!-- Header -->
+  <header class="flex items-center justify-between mb-5">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-lg bg-orange-600 text-white grid place-items-center font-bold text-lg">SAC</div>
+      <div>
+        <h1 class="text-xl font-bold text-slate-900">Central de Atendimento Inteligente</h1>
+        <p class="text-xs text-slate-500">Lakebase · GenAI · Vector Search · Databricks Apps</p>
+      </div>
+    </div>
+    <nav class="flex gap-1 bg-white rounded-lg p-1 border border-slate-200">
+      <button onclick="showView('console')" id="tab-console" class="tab px-4 py-1.5 rounded-md text-sm font-medium">Console</button>
+      <button onclick="showView('intake')" id="tab-intake" class="tab px-4 py-1.5 rounded-md text-sm font-medium">Novo chamado</button>
+    </nav>
+  </header>
+
+  <!-- KPIs -->
+  <section id="kpis" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5"></section>
+
+  <!-- CONSOLE -->
+  <section id="view-console">
+    <div class="flex flex-wrap gap-2 mb-3">
+      <select id="f-status" onchange="loadTickets()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+        <option value="">Todos os status</option>
+        <option value="aberto">Aberto</option>
+        <option value="em_andamento">Em andamento</option>
+        <option value="resolvido">Resolvido</option>
+        <option value="fechado">Fechado</option>
+      </select>
+      <input id="f-q" oninput="debouncedLoad()" placeholder="Buscar assunto, resumo, cliente..."
+             class="flex-1 min-w-[220px] border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+      <button onclick="loadTickets()" class="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm">Atualizar</button>
+    </div>
+    <div id="pending-box"></div>
+    <div id="tickets" class="grid gap-2"></div>
+  </section>
+
+  <!-- INTAKE -->
+  <section id="view-intake" class="hidden max-w-2xl">
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+      <h2 class="font-semibold text-lg mb-1">Abrir novo chamado</h2>
+      <p class="text-sm text-slate-500 mb-4">Gravado no <b>Lakebase (tickets_raw)</b> via OLTP. Após a triagem GenAI ele aparece enriquecido no console.</p>
+      <div class="grid md:grid-cols-2 gap-3">
+        <label class="text-sm">Nome do cliente<input id="n-name" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2"></label>
+        <label class="text-sm">E-mail<input id="n-email" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2"></label>
+        <label class="text-sm">Canal
+          <select id="n-channel" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
+            <option>app</option><option>email</option><option>chat</option><option>telefone</option><option>whatsapp</option>
+          </select></label>
+        <label class="text-sm">Produto<input id="n-product" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2"></label>
+      </div>
+      <label class="text-sm block mt-3">Assunto<input id="n-subject" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2"></label>
+      <label class="text-sm block mt-3">Descrição<textarea id="n-desc" rows="4" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2"></textarea></label>
+      <button onclick="createTicket()" class="mt-4 px-5 py-2 bg-orange-600 text-white rounded-lg font-medium">Abrir chamado</button>
+      <div id="intake-msg" class="mt-3 text-sm"></div>
+    </div>
+  </section>
+</div>
+
+<!-- DETAIL DRAWER -->
+<div id="drawer" class="fixed inset-0 hidden z-30">
+  <div class="absolute inset-0 bg-black/30" onclick="closeDrawer()"></div>
+  <div class="absolute right-0 top-0 h-full w-full max-w-2xl bg-slate-50 shadow-2xl overflow-y-auto p-6" id="drawer-body"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let timer;
+const debouncedLoad = () => { clearTimeout(timer); timer = setTimeout(loadTickets, 350); };
+
+function showView(v) {
+  $('view-console').classList.toggle('hidden', v !== 'console');
+  $('view-intake').classList.toggle('hidden', v !== 'intake');
+  $('tab-console').className = 'tab px-4 py-1.5 rounded-md text-sm font-medium ' + (v==='console' ? 'bg-slate-800 text-white' : 'text-slate-600');
+  $('tab-intake').className = 'tab px-4 py-1.5 rounded-md text-sm font-medium ' + (v==='intake' ? 'bg-slate-800 text-white' : 'text-slate-600');
+}
+
+const SENT = { negativo:'bg-red-100 text-red-700', neutro:'bg-slate-100 text-slate-600', positivo:'bg-green-100 text-green-700', misto:'bg-amber-100 text-amber-700' };
+const URG  = { alta:'bg-red-600 text-white', media:'bg-amber-500 text-white', baixa:'bg-green-600 text-white' };
+const badge = (txt, cls) => `<span class="px-2 py-0.5 rounded-full text-xs font-medium ${cls||'bg-slate-100 text-slate-600'}">${txt||'-'}</span>`;
+
+async function loadKpis() {
+  const s = await (await fetch('/api/stats')).json();
+  const cards = [
+    ['Total', s.total, 'text-slate-900'],
+    ['Em aberto', s.abertos, 'text-blue-600'],
+    ['Urgentes', s.urgentes, 'text-red-600'],
+    ['Aguardando triagem', s.pendentes, 'text-orange-600'],
+  ];
+  $('kpis').innerHTML = cards.map(([l,v,c]) =>
+    `<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+       <div class="text-2xl font-bold ${c}">${v ?? 0}</div>
+       <div class="text-xs text-slate-500 mt-1">${l}</div></div>`).join('');
+}
+
+async function loadTickets() {
+  const status = $('f-status').value, q = $('f-q').value;
+  const rows = await (await fetch(`/api/tickets?status=${status}&q=${encodeURIComponent(q)}`)).json();
+  $('tickets').innerHTML = rows.map(t => `
+    <div onclick="openTicket('${t.ticket_id}')" class="bg-white rounded-lg border border-slate-200 p-3 hover:border-orange-400 cursor-pointer flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="text-xs font-mono text-slate-400">${t.ticket_id}</span>
+          ${badge(t.categoria_ia, 'bg-indigo-100 text-indigo-700')}
+          ${badge(t.sentimento_ia, SENT[t.sentimento_ia])}
+          ${badge('urg: '+(t.urgencia_ia||'-'), URG[t.urgencia_ia])}
+        </div>
+        <div class="font-medium text-slate-800 truncate">${t.subject}</div>
+        <div class="text-sm text-slate-500 truncate">${t.resumo_ia || ''}</div>
+        <div class="text-xs text-slate-400 mt-1">${t.customer_name} · ${t.channel} · ${t.product}</div>
+      </div>
+      <span class="text-xs px-2 py-1 rounded ${t.status==='aberto'?'bg-blue-50 text-blue-700':'bg-slate-100 text-slate-500'}">${t.status}</span>
+    </div>`).join('') || '<p class="text-slate-400 text-sm p-4">Nenhum chamado.</p>';
+}
+
+async function loadPending() {
+  const rows = await (await fetch('/api/pending')).json();
+  if (!rows.length) { $('pending-box').innerHTML=''; return; }
+  $('pending-box').innerHTML = `
+    <div class="bg-orange-50 border border-orange-200 rounded-lg p-3 mb-3">
+      <div class="text-xs font-semibold text-orange-700 mb-2">⏳ ${rows.length} novo(s) no OLTP, aguardando triagem GenAI</div>
+      ${rows.map(t=>`<div onclick="openTicket('${t.ticket_id}')" class="text-sm py-1 cursor-pointer hover:underline">
+        <span class="font-mono text-xs text-orange-400">${t.ticket_id}</span> · ${t.subject} <span class="text-slate-400">(${t.customer_name})</span></div>`).join('')}
+    </div>`;
+}
+
+async function openTicket(id) {
+  $('drawer').classList.remove('hidden');
+  $('drawer-body').innerHTML = '<p class="text-slate-400">Carregando...</p>';
+  const t = await (await fetch('/api/tickets/'+id)).json();
+  const pend = t._pending;
+  $('drawer-body').innerHTML = `
+    <div class="flex justify-between items-start mb-4">
+      <div><span class="font-mono text-xs text-slate-400">${t.ticket_id}</span>
+        <h2 class="text-lg font-bold text-slate-900">${t.subject}</h2>
+        <p class="text-sm text-slate-500">${t.customer_name} · ${t.channel} · ${t.product||''}</p></div>
+      <button onclick="closeDrawer()" class="text-slate-400 text-2xl leading-none">&times;</button>
+    </div>
+    ${pend ? '<div class="bg-orange-100 text-orange-700 text-sm rounded-lg p-2 mb-3">Chamado recém-criado no OLTP — ainda sem triagem GenAI.</div>' : `
+    <div class="flex flex-wrap gap-2 mb-3">
+      ${badge(t.categoria_ia,'bg-indigo-100 text-indigo-700')} ${badge(t.sentimento_ia,SENT[t.sentimento_ia])} ${badge('urgência: '+(t.urgencia_ia||'-'),URG[t.urgencia_ia])}
+    </div>`}
+    <div class="bg-white rounded-lg border border-slate-200 p-3 mb-3">
+      <div class="text-xs font-semibold text-slate-400 mb-1">CHAMADO DO CLIENTE</div>
+      <p class="text-sm">${t.description||''}</p>
+    </div>
+    ${!pend ? `
+    <div class="bg-white rounded-lg border border-slate-200 p-3 mb-3">
+      <div class="text-xs font-semibold text-slate-400 mb-1">RESUMO (IA)</div>
+      <p class="text-sm">${t.resumo_ia||''}</p></div>
+    <div class="bg-emerald-50 rounded-lg border border-emerald-200 p-3 mb-3">
+      <div class="text-xs font-semibold text-emerald-700 mb-1">✍️ RESPOSTA SUGERIDA (IA)</div>
+      <p class="text-sm whitespace-pre-wrap" id="reply">${t.resposta_sugerida_ia||''}</p>
+      <button onclick="navigator.clipboard.writeText($('reply').innerText)" class="mt-2 text-xs px-3 py-1 bg-emerald-600 text-white rounded">Copiar</button></div>
+    ${t.resolution ? `<div class="bg-white rounded-lg border border-slate-200 p-3 mb-3"><div class="text-xs font-semibold text-slate-400 mb-1">RESOLUÇÃO REGISTRADA</div><p class="text-sm">${t.resolution}</p></div>`:''}`:''}
+
+    <div class="bg-white rounded-lg border border-slate-200 p-3 mb-3">
+      <div class="flex items-center justify-between mb-2">
+        <div class="text-xs font-semibold text-slate-400">🔎 CHAMADOS SIMILARES (Vector Search)</div>
+        <button onclick="loadSimilar('${t.ticket_id}')" class="text-xs px-3 py-1 bg-slate-800 text-white rounded">Buscar</button>
+      </div>
+      <div id="similar" class="text-sm text-slate-500">Clique em "Buscar".</div>
+    </div>
+
+    <div class="bg-white rounded-lg border border-slate-200 p-3">
+      <div class="text-xs font-semibold text-slate-400 mb-2">💬 PERGUNTAR À BASE DE CONHECIMENTO (RAG)</div>
+      <div class="flex gap-2">
+        <input id="kb-q" class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Ex.: qual o prazo de reembolso?" />
+        <button onclick="askKb()" class="px-3 py-2 bg-indigo-600 text-white rounded-lg text-sm">Perguntar</button>
+      </div>
+      <div id="kb-a" class="text-sm mt-2"></div>
+    </div>`;
+  if (!pend) $('kb-q').value = t.subject || '';
+}
+
+async function loadSimilar(id) {
+  $('similar').innerHTML = 'Buscando...';
+  const d = await (await fetch(`/api/tickets/${id}/similar`)).json();
+  $('similar').innerHTML = (d.results||[]).map(r=>`
+    <div class="border-t border-slate-100 py-2">
+      <div class="font-medium text-slate-700">${r.subject} <span class="text-xs font-mono text-slate-400">${r.ticket_id}</span></div>
+      <div class="text-slate-500 text-xs">${r.description}</div>
+      ${r.resolution ? `<div class="text-emerald-700 text-xs mt-1">✓ ${r.resolution}</div>`:''}
+    </div>`).join('') || 'Nenhum similar.';
+}
+
+async function askKb() {
+  const q = $('kb-q').value; if(!q) return;
+  $('kb-a').innerHTML = 'Consultando...';
+  const d = await (await fetch('/api/kb/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})})).json();
+  $('kb-a').innerHTML = `<div class="bg-indigo-50 rounded-lg p-3">${d.answer.replace(/\n/g,'<br>')}
+    <div class="text-xs text-slate-400 mt-2">Fontes: ${(d.sources||[]).map(s=>s.title).join(', ')}</div></div>`;
+}
+
+async function createTicket() {
+  const body = { customer_name:$('n-name').value, customer_email:$('n-email').value, channel:$('n-channel').value,
+                 product:$('n-product').value, subject:$('n-subject').value, description:$('n-desc').value };
+  if(!body.customer_name||!body.subject||!body.description){ $('intake-msg').innerHTML='<span class="text-red-600">Preencha nome, assunto e descrição.</span>'; return; }
+  const d = await (await fetch('/api/tickets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
+  $('intake-msg').innerHTML = `<span class="text-green-700">✓ ${d.message} (${d.ticket_id})</span>`;
+  ['n-name','n-email','n-product','n-subject','n-desc'].forEach(i=>$(i).value='');
+  loadKpis(); loadPending();
+}
+
+function closeDrawer(){ $('drawer').classList.add('hidden'); }
+
+showView('console'); loadKpis(); loadTickets(); loadPending();
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+command:
+  - "uvicorn"
+  - "main:app"
+  - "--host"
+  - "0.0.0.0"
+  - "--port"
+  - "8000"
+
+# =====================================================================
+# 👉 ALTERE os valores abaixo para os SEUS recursos (criados nos Labs 01-04).
+#    Troque <seu_usuario> pelo seu schema (parte antes do @, com _ no lugar de . e -).
+#    Ex.: gabriel.rangel@databricks.com -> gabriel_rangel
+# =====================================================================
+env:
+  # --- Lakebase (OLTP) — Lab 01 / Lab 04 ---
+  - name: LAKEBASE_INSTANCE
+    value: "lakebase-<seu_usuario>"                       # 👉 instancia criada no Lab 01
+  - name: PGDATABASE
+    value: "databricks_postgres"
+  - name: OLTP_TABLE
+    value: "public.tickets_raw"                           # tabela onde o app GRAVA (Lab 01)
+  - name: SERVING_TABLE
+    value: "<seu_usuario>.tickets_enriched"               # 👉 synced table que o app LE (Lab 04) — schema.tabela no Postgres
+
+  # --- Vector Search (Lab 03) — no SEU schema ---
+  - name: VS_ENDPOINT
+    value: "sac_ai_<seu_usuario>"                         # 👉 endpoint do Lab 03
+  - name: KB_INDEX
+    value: "workshop_databricks.<seu_usuario>.kb_index"   # 👉
+  - name: TICKET_INDEX
+    value: "workshop_databricks.<seu_usuario>.ticket_index"  # 👉
+
+  # --- LLM (triagem / RAG) — modelo de fundacao, pode trocar ---
+  - name: LLM_ENDPOINT
+    value: "databricks-claude-haiku-4-5"                  # rapido e barato p/ alto volume; troque por sonnet se quiser + qualidade

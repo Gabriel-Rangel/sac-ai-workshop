@@ -1,0 +1,61 @@
+%%{init: {
+  "theme": "dark",
+  "themeVariables": {
+    "primaryColor": "#1E3A5F",
+    "primaryTextColor": "#E8F4FD",
+    "primaryBorderColor": "#2E86AB",
+    "lineColor": "#FF6B35",
+    "background": "#0A1929",
+    "mainBkg": "#0D2137",
+    "clusterBkg": "#0D2137",
+    "clusterBorder": "#2E86AB",
+    "fontFamily": "Segoe UI, Arial, sans-serif"
+  }
+}}%%
+flowchart LR
+    subgraph APP ["  DATABRICKS APP (FastAPI)  "]
+        direction TB
+        INTAKE["📝 Intake<br/>novo chamado"]
+        CONSOLE["📋 Console<br/>fila com triagem IA"]
+        DETAIL["🔎 Detalhe<br/>similares + RAG"]
+    end
+
+    subgraph LB ["  LAKEBASE (Postgres / OLTP)  "]
+        direction TB
+        RAW[("public.tickets_raw<br/>(escrita)")]
+        SRV[("sac_serving.tickets_enriched<br/>(leitura, synced)")]
+    end
+
+    subgraph UC ["  UNITY CATALOG — Lakehouse  "]
+        direction TB
+        BRONZE["bronze_tickets"]
+        TRIAGEM["🤖 Triagem GenAI<br/>ai_classify · ai_analyze_sentiment<br/>ai_query (Claude)"]
+        GOLD["gold_tickets_enriched<br/>categoria · sentimento · urgencia<br/>resumo · resposta_sugerida"]
+        BRONZE --> TRIAGEM --> GOLD
+    end
+
+    subgraph VS ["  VECTOR SEARCH  "]
+        direction TB
+        KBI["kb_index<br/>(base de conhecimento)"]
+        TKI["ticket_index<br/>(chamados similares)"]
+    end
+
+    INTAKE -->|"escreve OLTP"| RAW
+    RAW -->|"read replica (UC)"| BRONZE
+    GOLD -->|"Lakebase sync"| SRV
+    SRV -->|"baixa latencia"| CONSOLE
+    GOLD --> KBI
+    GOLD --> TKI
+    KBI -->|"RAG"| DETAIL
+    TKI -->|"similares"| DETAIL
+
+    classDef app     fill:#1E3A5F,stroke:#42A5F5,color:#E8F4FD,rx:8
+    classDef oltp    fill:#122840,stroke:#2E86AB,color:#90CAF9
+    classDef proc    fill:#FF6B35,stroke:#E55A2B,color:#0A1929,font-weight:bold
+    classDef gold    fill:#2A2000,stroke:#FFD700,color:#FFD700
+    classDef vs      fill:#0F2A3D,stroke:#FF6B35,color:#FFCC99
+    class INTAKE,CONSOLE,DETAIL app
+    class RAW,SRV oltp
+    class TRIAGEM proc
+    class BRONZE,GOLD gold
+    class KBI,TKI vs
