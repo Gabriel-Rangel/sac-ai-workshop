@@ -37,17 +37,7 @@ o app em baixa latencia, e alimenta a **busca semantica**.
   <img src="images/architecture.png" alt="Arquitetura — Central de Atendimento Inteligente" width="95%">
 </p>
 
-```
-Lakebase public.tickets_raw ──registrar no UC──► read replica (read-only)
-                                                   │ CREATE TABLE AS
-                                                   ▼
-                                              bronze_tickets ──GenAI──► gold_tickets_enriched
-                                                                          │ synced table (reverse ETL)
-App ◄──le (baixa latencia)── <usuario>.tickets_enriched (synced) ◄─────────┘
-                                  Vector Search: kb_index + ticket_index ──► App (RAG + similares)
-```
 
-> Fonte do diagrama: [`images/arquitetura.mmd`](images/arquitetura.mmd) (Mermaid).
 
 ---
 
@@ -93,7 +83,6 @@ sac-ai-workshop/
 │   └── 04_deploy_app.py                    ← Deploy guiado (UI + CLI)
 │
 ├── 📂 99_Cleanup/  99_cleanup.py            ← DROP SCHEMA CASCADE (seu schema)
-├── 📂 scripts/   run_sql_async · run_triagem (loop ponta a ponta)
 ├── 📂 resources/ JSONs (app, indices, synced table)
 ├── 📂 .assistant/skills/sac-triagem/       ← Skill custom do Genie Code
 └── 📂 images/    arquitetura.mmd · arquitetura.png
