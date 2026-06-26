@@ -54,14 +54,13 @@
 
 # MAGIC %md
 # MAGIC ### Prompt sugerido (cole no Genie Code)
-# MAGIC > *"No meu schema atual: (1) crie `bronze_tickets` a partir de
-# MAGIC > `<seu_nome>_lakebase.public.tickets_raw` (read replica do Lakebase do Lab 01);
-# MAGIC > (2) crie `gold_tickets_enriched` a partir de `bronze_tickets`, adicionando colunas com
-# MAGIC > IA: `categoria_ia` (`ai_classify` entre Faturamento, Entrega, Produto/Servico,
-# MAGIC > Cancelamento, Acesso/Conta, Reembolso, Elogio/Duvida), `sentimento_ia`
-# MAGIC > (`ai_analyze_sentiment`, traduzido para pt-BR), e
-# MAGIC > `urgencia_ia`/`resumo_ia`/`resposta_sugerida_ia` gerados por `ai_query` com
-# MAGIC > `databricks-claude-haiku-4-5` retornando JSON. Defina `ticket_id` como PRIMARY KEY."*
+# MAGIC > *"No meu schema atual, crie a tabela `gold_tickets_enriched` a partir da read replica
+# MAGIC > `<seu_nome>_lakebase.public.tickets_raw` (Lab 01), usando **um unico `ai_query`**
+# MAGIC > (modelo `databricks-claude-haiku-4-5`) que retorna um JSON com as chaves
+# MAGIC > `categoria`, `sentimento`, `urgencia`, `resumo` e `resposta_sugerida` — extraia com
+# MAGIC > `regexp_extract` + `from_json` para as colunas `categoria_ia`/`sentimento_ia`/
+# MAGIC > `urgencia_ia`/`resumo_ia`/`resposta_sugerida_ia`. Defina `ticket_id` como PRIMARY KEY
+# MAGIC > e habilite Change Data Feed."*
 # MAGIC
 # MAGIC 👉 troque `<seu_nome>_lakebase` pelo catalogo que voce registrou no Lab 01.
 # MAGIC Compare o resultado com `02c_triagem_completo.py`.

@@ -1,19 +1,16 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # Lab 02 — Lakehouse + Triagem GenAI (To-Do)
+# MAGIC # Lab 02 — Triagem GenAI (To-Do)
 # MAGIC
-# MAGIC Agora que o OLTP existe (Lab 01), trazemos os chamados para o **lakehouse** e os
-# MAGIC enriquecemos com **AI Functions** — sem treinar modelo.
+# MAGIC Um **unico `ai_query`** le a read replica e gera, num JSON, todos os campos da triagem →
+# MAGIC `gold_tickets_enriched`. Sem treinar modelo, sem bronze.
+# MAGIC
+# MAGIC ⚠️ Usamos `CREATE TABLE IF NOT EXISTS` + **`MERGE`** (incremental) — **nao** `CREATE OR
+# MAGIC REPLACE` (recriar a tabela quebraria a synced table do Lab 04: ela faz streaming da fonte).
 # MAGIC
 # MAGIC ```
-# MAGIC read replica (Lakebase no UC) ──CREATE TABLE AS──► bronze_tickets ──GenAI──► gold_tickets_enriched
+# MAGIC read replica (Lakebase no UC) ──ai_query (JSON) + MERGE──► gold_tickets_enriched
 # MAGIC ```
-# MAGIC
-# MAGIC | Campo IA | Funcao |
-# MAGIC |---|---|
-# MAGIC | `categoria_ia` | `ai_classify` |
-# MAGIC | `sentimento_ia` | `ai_analyze_sentiment` |
-# MAGIC | `urgencia_ia`, `resumo_ia`, `resposta_sugerida_ia` | `ai_query` (Claude, JSON) |
 
 # COMMAND ----------
 
@@ -21,11 +18,10 @@
 # MAGIC ## 🔧 O que personalizar neste lab
 # MAGIC | Valor | Onde | Sugestao |
 # MAGIC |---|---|---|
-# MAGIC | **Catalogo da read replica** | Passo 1 (TODO 0) | o que voce registrou no Lab 01 (`<seu_nome>_lakebase`) |
+# MAGIC | **Read replica** (catalogo.schema) | TODO 1 (`FROM`) | a do Lab 01 (ex.: `<seu_nome>_lakebase.public`) |
 # MAGIC | **Schema** | celula abaixo | ✅ automatico (via `current_user()`) — nao mexer |
 # MAGIC
-# MAGIC 3 TO-DOs de IA + 1 TO-DO para criar a bronze. Procure por `TODO` e `👉 ALTERE`.
-# MAGIC Se travar, veja `02c_triagem_completo`. Ou peca ao **Genie Code** (`02a_genie_code`).
+# MAGIC 2 TO-DOs. Se travar, veja `02c_triagem_completo`. Ou peca ao **Genie Code** (`02a_genie_code`).
 
 # COMMAND ----------
 
@@ -40,68 +36,60 @@ print(f"Ambiente: {CATALOGO}.{SCHEMA}")
 
 # COMMAND ----------
 
-# MAGIC %md
-# MAGIC ### **TODO 0** — Criar a `bronze_tickets` a partir da read replica do Lakebase
-# MAGIC O dado nasceu no OLTP (Lab 01). Aqui ele entra no lakehouse com um `CREATE TABLE AS`.
+# MAGIC %md ### 1) Tabela estavel (uma vez) — schema fixo + PK + CDF
 
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC -- 👉 ALTERE: troque <seu_nome>_lakebase pelo catalogo registrado no Lab 01
-# MAGIC CREATE OR REPLACE TABLE bronze_tickets AS
-# MAGIC SELECT ticket_id, created_at, customer_name, customer_email, customer_id,
-# MAGIC        channel, product, subject, description, status, resolution
-# MAGIC FROM <seu_nome>_lakebase.public.tickets_raw;
+# MAGIC CREATE TABLE IF NOT EXISTS gold_tickets_enriched (
+# MAGIC   ticket_id STRING NOT NULL,
+# MAGIC   created_at TIMESTAMP, customer_name STRING, customer_email STRING, customer_id STRING,
+# MAGIC   channel STRING, product STRING, subject STRING, description STRING, status STRING, resolution STRING,
+# MAGIC   categoria_ia STRING, sentimento_ia STRING, urgencia_ia STRING, resumo_ia STRING, resposta_sugerida_ia STRING,
+# MAGIC   CONSTRAINT pk_gold_tickets PRIMARY KEY (ticket_id)
+# MAGIC ) TBLPROPERTIES (delta.enableChangeDataFeed = true);
 
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ### **TO-DO 1** — Classificacao e sentimento
-# MAGIC - `ai_classify(description, array(...7 categorias...))`
-# MAGIC - `ai_analyze_sentiment(description)` (retorna positive/negative/neutral/mixed)
-# MAGIC
-# MAGIC > Categorias: Faturamento, Entrega, Produto/Servico, Cancelamento, Acesso/Conta, Reembolso, Elogio/Duvida
+# MAGIC ### 2) Triagem incremental (`MERGE`) — `ai_query` so nos chamados novos
+# MAGIC **TODO 1:** complete o `ai_query` (modelo `databricks-claude-haiku-4-5`) pedindo um **JSON**
+# MAGIC com `categoria`, `sentimento`, `urgencia`, `resumo`, `resposta_sugerida`; envolva com
+# MAGIC `regexp_extract(..., '(?s)\\{.*\\}', 0)`.
+# MAGIC **TODO 2:** faca o `from_json` para um STRUCT com esses 5 campos.
 
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC CREATE OR REPLACE TABLE gold_tickets_enriched AS
-# MAGIC WITH ai AS (
+# MAGIC MERGE INTO gold_tickets_enriched tgt
+# MAGIC USING (
+# MAGIC   WITH novos AS (
+# MAGIC     -- 👉 ALTERE: read replica do Lab 01 (catalogo.schema.tickets_raw)
+# MAGIC     SELECT t.* FROM <seu_nome>_lakebase.public.tickets_raw t
+# MAGIC     WHERE t.ticket_id NOT IN (SELECT ticket_id FROM gold_tickets_enriched)
+# MAGIC   ),
+# MAGIC   ai AS (
+# MAGIC     -- TODO 1: ai_query(...) retornando JSON, envolvido por regexp_extract(..., '(?s)\\{.*\\}', 0)
+# MAGIC     SELECT n.*, ____________________________________ AS ia_json
+# MAGIC     FROM novos n
+# MAGIC   ),
+# MAGIC   parsed AS (
+# MAGIC     -- TODO 2: from_json p/ STRUCT<categoria, sentimento, urgencia, resumo, resposta_sugerida>
+# MAGIC     SELECT *, ____________________________________ AS j
+# MAGIC     FROM ai
+# MAGIC   )
 # MAGIC   SELECT
-# MAGIC     t.*,
-# MAGIC     -- TODO 1a: classifique a 'description' nas 7 categorias
-# MAGIC     ____________________________________ AS categoria_ia,
-# MAGIC     -- TODO 1b: analise o sentimento (traduzido p/ pt-BR no CASE abaixo)
-# MAGIC     CASE ____________________________________
-# MAGIC       WHEN 'positive' THEN 'positivo' WHEN 'negative' THEN 'negativo'
-# MAGIC       WHEN 'neutral'  THEN 'neutro'   ELSE 'misto' END AS sentimento_ia,
-# MAGIC     -- TODO 2: ai_query (Claude 'databricks-claude-haiku-4-5') retornando JSON com
-# MAGIC     --   "urgencia" (alta so p/ servico fora do ar/sem acesso, valor>R$500, tom juridico
-# MAGIC     --   ou cancelamento; baixa p/ duvidas/elogios; senao media), "resumo", "resposta_sugerida".
-# MAGIC     --   Extraia o JSON com regexp_extract(..., '(?s)\\{.*\\}', 0).
-# MAGIC     ____________________________________ AS ia_json
-# MAGIC   FROM bronze_tickets t
-# MAGIC ),
-# MAGIC parsed AS (
-# MAGIC   -- TODO 3: from_json(ia_json, 'STRUCT<urgencia:STRING, resumo:STRING, resposta_sugerida:STRING>')
-# MAGIC   SELECT *, ____________________________________ AS j
-# MAGIC   FROM ai
-# MAGIC )
-# MAGIC SELECT
-# MAGIC   ticket_id, created_at, customer_name, customer_email, customer_id, channel, product,
-# MAGIC   subject, description, status, resolution,
-# MAGIC   coalesce(categoria_ia,'Outros') AS categoria_ia, sentimento_ia,
-# MAGIC   coalesce(j.urgencia,'media') AS urgencia_ia,
-# MAGIC   coalesce(j.resumo, subject)  AS resumo_ia,
-# MAGIC   j.resposta_sugerida          AS resposta_sugerida_ia
-# MAGIC FROM parsed;
-
-# COMMAND ----------
-
-# MAGIC %sql
-# MAGIC -- Chave primaria (necessaria para a synced table do app, no fechamento do loop)
-# MAGIC ALTER TABLE gold_tickets_enriched ALTER COLUMN ticket_id SET NOT NULL;
-# MAGIC ALTER TABLE gold_tickets_enriched ADD CONSTRAINT pk_gold_tickets PRIMARY KEY (ticket_id);
+# MAGIC     ticket_id, created_at, customer_name, customer_email, customer_id, channel, product,
+# MAGIC     subject, description, status, resolution,
+# MAGIC     coalesce(j.categoria,'Outros')  AS categoria_ia,
+# MAGIC     coalesce(j.sentimento,'neutro') AS sentimento_ia,
+# MAGIC     coalesce(j.urgencia,'media')    AS urgencia_ia,
+# MAGIC     coalesce(j.resumo, subject)     AS resumo_ia,
+# MAGIC     j.resposta_sugerida             AS resposta_sugerida_ia
+# MAGIC   FROM parsed
+# MAGIC ) src
+# MAGIC ON tgt.ticket_id = src.ticket_id
+# MAGIC WHEN NOT MATCHED THEN INSERT *;
 
 # COMMAND ----------
 
@@ -112,4 +100,4 @@ print(f"Ambiente: {CATALOGO}.{SCHEMA}")
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ✅ Gold enriquecido. Proximo: **`03_Lab_VectorSearch`** (similares + RAG).
+# MAGIC ✅ Gold enriquecido (incremental). Proximo: **`03_Lab_VectorSearch`**.
