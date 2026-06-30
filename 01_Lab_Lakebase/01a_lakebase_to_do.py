@@ -9,7 +9,7 @@
 # MAGIC Só no Lab 02 criaremos a tabela do lakehouse — a partir daqui.
 # MAGIC
 # MAGIC ```
-# MAGIC (Lab 01)  Lakebase public.tickets_raw  ──registrar no UC──►  read replica (read-only)
+# MAGIC (Lab 01)  Lakebase <seu_nome>.tickets_raw  ──registrar no UC──►  read replica (read-only)
 # MAGIC (Lab 02)  read replica  ──CREATE TABLE AS──►  bronze_tickets (lakehouse)
 # MAGIC ```
 
@@ -72,7 +72,7 @@
 # MAGIC -- 👉 ALTERE: troque <seu_nome>_lakebase pelo catalogo que voce registrou no Passo 3
 # MAGIC SELECT count(*) AS chamados_no_oltp,
 # MAGIC        count(*) FILTER (WHERE status = 'aberto') AS abertos
-# MAGIC FROM <seu_nome>_lakebase.public.tickets_raw;
+# MAGIC FROM <seu_nome>_lakebase.<seu_nome>.tickets_raw;
 
 # COMMAND ----------
 

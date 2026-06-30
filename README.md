@@ -45,7 +45,7 @@ o app em baixa latencia, e alimenta a **busca semantica**.
 
 | Objeto | Onde | Descricao |
 |--------|------|-----------|
-| `tickets_raw` | **Lakebase (Postgres)** | OLTP — chamados nascem aqui (Lab 01); read replica no UC |
+| `tickets_raw` | **Lakebase (Postgres)**, schema `<seu_usuario>` | OLTP — chamados nascem aqui (Lab 01); read replica no UC |
 | `bronze_tickets` | Lakehouse (seu schema) | criada a partir da read replica do Lakebase (Lab 02) |
 | `gold_tickets_enriched` | Lakehouse | bronze + `categoria_ia`, `sentimento_ia`, `urgencia_ia`, `resumo_ia`, `resposta_sugerida_ia` |
 | `kb_articles` | Lakehouse | 12 artigos de politica/FAQ — criada no **Lab 03** (base do Vector Search) |
@@ -78,9 +78,8 @@ sac-ai-workshop/
 │   └── 03b_vectorsearch_completo.py       ← Gabarito (SDK)
 │
 ├── 📂 04_Lab_App/
-│   ├── main.py · db.py · ai.py · static/  ← App FastAPI (SAC Copilot)
-│   ├── app.yaml · requirements.txt
-│   └── 04_deploy_app.py                    ← Deploy guiado (UI + CLI)
+│   ├── 📂 app_pronto/                       ← App FastAPI completo (solucao) + 04_deploy_app.py
+│   └── 📂 construir_com_genie/              ← instruction.md + SKILL.md + README (reconstruir com Genie Code)
 │
 ├── 📂 99_Cleanup/  99_cleanup.py            ← DROP SCHEMA CASCADE (seu schema)
 ├── 📂 resources/ JSONs (app, indices, synced table)
@@ -104,7 +103,7 @@ sac-ai-workshop/
 2. 1️⃣ **Lakebase primeiro**: crie a instancia, rode `populate_tickets_raw.sql` no editor do Lakebase, e **registre no UC** (read replica).
 3. 2️⃣ Crie `bronze_tickets` **a partir da read replica** e enriqueca com GenAI (ou use o **Genie Code**).
 4. 3️⃣ Crie a **base de conhecimento (KB)** + os indices de Vector Search (similares + RAG).
-5. 4️⃣ Publique o app (`04_Lab_App/04_deploy_app`) e crie a **synced table** (gold ➜ Lakebase).
+5. 4️⃣ Publique o app — `04_Lab_App/app_pronto` (pronto) ou reconstrua com o Genie Code (`04_Lab_App/construir_com_genie`) — e crie a **synced table** (gold ➜ Lakebase).
 6. 🔁 Demo do loop: crie um chamado no app ➜ `python3 scripts/run_triagem.py` ➜ veja triado.
 7. 🧹 `99_Cleanup/99_cleanup`.
 

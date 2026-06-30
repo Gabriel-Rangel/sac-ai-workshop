@@ -1,10 +1,13 @@
 -- ============================================================================
 -- Lab 01 · Popular o Lakebase (OLTP) — rode no EDITOR SQL da instancia Lakebase
 -- ============================================================================
--- Cria e popula a tabela transacional `tickets_raw` com ~100 chamados pt-BR,
--- 100% no Postgres (o dado nasce no OLTP — sem depender do lakehouse).
--- Deterministico: usa o id da sequencia (sem random) para variar os campos.
+-- Cria e popula a tabela transacional `tickets_raw` (~100 chamados pt-BR) no SEU schema
+-- (nao em public). 100% no Postgres — o dado nasce no OLTP.
 -- ----------------------------------------------------------------------------
+
+-- 👉 ALTERE <seu_usuario> (2x) pelo seu schema (parte antes do @, com _ no lugar de . e -)
+CREATE SCHEMA IF NOT EXISTS "<seu_usuario>";
+SET search_path TO "<seu_usuario>";   -- tickets_raw (nao-qualificado) cai no seu schema
 
 CREATE TABLE IF NOT EXISTS tickets_raw (
   ticket_id      TEXT PRIMARY KEY,

@@ -55,7 +55,7 @@
 # MAGIC %md
 # MAGIC ### Prompt sugerido (cole no Genie Code)
 # MAGIC > *"No meu schema atual, crie a tabela `gold_tickets_enriched` a partir da read replica
-# MAGIC > `<seu_nome>_lakebase.public.tickets_raw` (Lab 01), usando **um unico `ai_query`**
+# MAGIC > `<seu_nome>_lakebase.<seu_nome>.tickets_raw` (Lab 01), usando **um unico `ai_query`**
 # MAGIC > (modelo `databricks-claude-haiku-4-5`) que retorna um JSON com as chaves
 # MAGIC > `categoria`, `sentimento`, `urgencia`, `resumo` e `resposta_sugerida` — extraia com
 # MAGIC > `regexp_extract` + `from_json` para as colunas `categoria_ia`/`sentimento_ia`/

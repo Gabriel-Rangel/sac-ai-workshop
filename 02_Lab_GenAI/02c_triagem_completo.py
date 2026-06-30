@@ -49,7 +49,7 @@ print(f"Ambiente: {CATALOGO}.{SCHEMA}")
 # MAGIC USING (
 # MAGIC   WITH novos AS (
 # MAGIC     -- 👉 ALTERE: read replica do Lab 01 (catalogo.schema.tickets_raw)
-# MAGIC     SELECT t.* FROM <seu_usuario>_lakebase.public.tickets_raw t
+# MAGIC     SELECT t.* FROM <seu_usuario>_lakebase.<seu_usuario>.tickets_raw t
 # MAGIC     WHERE t.ticket_id NOT IN (SELECT ticket_id FROM gold_tickets_enriched)
 # MAGIC   ),
 # MAGIC   ai AS (

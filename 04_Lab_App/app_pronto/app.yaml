@@ -18,7 +18,7 @@ env:
   - name: PGDATABASE
     value: "databricks_postgres"
   - name: OLTP_TABLE
-    value: "public.tickets_raw"                           # tabela onde o app GRAVA (Lab 01)
+    value: "<seu_usuario>.tickets_raw"                           # tabela onde o app GRAVA (Lab 01)
   - name: SERVING_TABLE
     value: "<seu_usuario>.tickets_enriched"               # 👉 synced table que o app LE (Lab 04) — schema.tabela no Postgres
 

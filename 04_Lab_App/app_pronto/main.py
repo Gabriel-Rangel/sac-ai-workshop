@@ -22,7 +22,7 @@ import ai
 app = FastAPI(title="SAC Copilot")
 
 ENRICHED = os.getenv("SERVING_TABLE", "serving.tickets_enriched")  # synced table (schema.tabela no Postgres)
-RAW = os.getenv("OLTP_TABLE", "public.tickets_raw")               # tabela OLTP onde o app grava
+RAW = os.getenv("OLTP_TABLE", "tickets_raw")                      # tabela OLTP onde o app grava (definir no app.yaml)
 HERE = os.path.dirname(__file__)
 
 LIST_COLS = ("ticket_id, created_at, customer_name, channel, product, subject, status, "

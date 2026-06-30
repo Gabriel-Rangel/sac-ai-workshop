@@ -28,7 +28,7 @@
 # MAGIC | Variavel | Valor |
 # MAGIC |---|---|
 # MAGIC | `LAKEBASE_INSTANCE` | `lakebase-<seu_usuario>` (Lab 01) |
-# MAGIC | `OLTP_TABLE` | `public.tickets_raw` (o app grava) |
+# MAGIC | `OLTP_TABLE` | `<seu_usuario>.tickets_raw` (o app grava) |
 # MAGIC | `SERVING_TABLE` | `<seu_usuario>.tickets_enriched` (synced table que o app le — Passo 1) |
 # MAGIC | `VS_ENDPOINT` | `sac_ai_<seu_usuario>` (Lab 03) |
 # MAGIC | `KB_INDEX` / `TICKET_INDEX` | `workshop_databricks.<seu_usuario>.kb_index` / `...ticket_index` |
@@ -89,8 +89,8 @@
 # MAGIC APP=sac-copilot-<seu_usuario>
 # MAGIC databricks apps create $APP -p gabriel-dev
 # MAGIC databricks apps update $APP --json @resources/app-resources.json -p gabriel-dev
-# MAGIC WSPATH=/Workspace/Users/<voce>/sac-ai-workshop/04_Lab_App
-# MAGIC databricks workspace import-dir 04_Lab_App "$WSPATH" --overwrite -p gabriel-dev
+# MAGIC WSPATH=/Workspace/Users/<voce>/sac-ai-workshop/04_Lab_App/app_pronto
+# MAGIC databricks workspace import-dir 04_Lab_App/app_pronto "$WSPATH" --overwrite -p gabriel-dev
 # MAGIC databricks apps deploy $APP --source-code-path "$WSPATH" -p gabriel-dev
 # MAGIC databricks apps get $APP -p gabriel-dev   # pega a URL
 # MAGIC ```
@@ -113,13 +113,11 @@
 # MAGIC **Lakebase (Postgres) — NECESSARIO** (o resource Database da conexao, mas nao privilegio
 # MAGIC de tabela). No SQL editor da instancia, como dono:
 # MAGIC ```sql
-# MAGIC GRANT USAGE ON SCHEMA public TO "<sp_client_id>";
-# MAGIC GRANT SELECT, INSERT, UPDATE ON public.tickets_raw TO "<sp_client_id>";
 # MAGIC GRANT USAGE ON SCHEMA "<seu_usuario>" TO "<sp_client_id>";
 # MAGIC GRANT SELECT ON "<seu_usuario>".tickets_enriched TO "<sp_client_id>";
-# MAGIC -- mantem o acesso a cada re-sync (a synced table e recriada -> novos grants automaticos):
-# MAGIC ALTER DEFAULT PRIVILEGES IN SCHEMA "<seu_usuario>" GRANT SELECT ON TABLES TO "<sp_client_id>";
-# MAGIC ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE ON TABLES TO "<sp_client_id>";
+# MAGIC GRANT SELECT, INSERT, UPDATE ON "<seu_usuario>".tickets_raw TO "<sp_client_id>";
+# MAGIC -- mantem o acesso a cada re-sync (tabelas recriadas -> grants automaticos):
+# MAGIC ALTER DEFAULT PRIVILEGES IN SCHEMA "<seu_usuario>" GRANT SELECT, INSERT, UPDATE ON TABLES TO "<sp_client_id>";
 # MAGIC ```
 # MAGIC > `<sp_client_id>` = o valor de **PGUSER** (o role do SP). **Role membership**
 # MAGIC > (`GRANT <voce> TO <sp>`) **nao** e permitido no Lakebase — use os GRANTs acima.
@@ -129,7 +127,7 @@
 # MAGIC %md
 # MAGIC ## Rodar localmente (dev)
 # MAGIC ```bash
-# MAGIC cd 04_Lab_App
+# MAGIC cd 04_Lab_App/app_pronto
 # MAGIC export DATABRICKS_CONFIG_PROFILE=gabriel-dev
 # MAGIC # exporte as mesmas variaveis do app.yaml (LAKEBASE_INSTANCE, SERVING_TABLE, VS_ENDPOINT, ...)
 # MAGIC python3 -m uvicorn main:app --port 8123

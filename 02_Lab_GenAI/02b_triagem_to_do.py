@@ -18,7 +18,7 @@
 # MAGIC ## 🔧 O que personalizar neste lab
 # MAGIC | Valor | Onde | Sugestao |
 # MAGIC |---|---|---|
-# MAGIC | **Read replica** (catalogo.schema) | TODO 1 (`FROM`) | a do Lab 01 (ex.: `<seu_nome>_lakebase.public`) |
+# MAGIC | **Read replica** (catalogo.schema) | TODO 1 (`FROM`) | a do Lab 01 (ex.: `<seu_nome>_lakebase.<seu_nome>`) |
 # MAGIC | **Schema** | celula abaixo | ✅ automatico (via `current_user()`) — nao mexer |
 # MAGIC
 # MAGIC 2 TO-DOs. Se travar, veja `02c_triagem_completo`. Ou peca ao **Genie Code** (`02a_genie_code`).
@@ -65,7 +65,7 @@ print(f"Ambiente: {CATALOGO}.{SCHEMA}")
 # MAGIC USING (
 # MAGIC   WITH novos AS (
 # MAGIC     -- 👉 ALTERE: read replica do Lab 01 (catalogo.schema.tickets_raw)
-# MAGIC     SELECT t.* FROM <seu_nome>_lakebase.public.tickets_raw t
+# MAGIC     SELECT t.* FROM <seu_nome>_lakebase.<seu_nome>.tickets_raw t
 # MAGIC     WHERE t.ticket_id NOT IN (SELECT ticket_id FROM gold_tickets_enriched)
 # MAGIC   ),
 # MAGIC   ai AS (
